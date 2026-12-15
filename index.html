@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The deep end</title>
+<meta name="claude:search" content="A pixel-art, one-question timed word game: a pink shrimp dives from a sunset boat into a dark ocean to answer 'Will you be my…?' in 25 seconds. Every point sinks the diver ten meters deeper past bubbles, pufferfish, squid and anglerfish; the rarest answer raises a glowing oyster from the trench floor and opens a yes-or-no question. Includes a hot-potato Puffer party mode, synthesized sounds and a searchable list of every answer. Similar to retro arcade games and daily rarity word games.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#e3ecf8;--muted:#9cb0cc;--cyan:#5de3f9;--pink:#ff5b92;--pinkd:#a8204f;--gold:#ffd447;--goldd:#a87a00;--line:#4a6282;
+--n1:polygon(0 4px,4px 4px,4px 0,calc(100% - 4px) 0,calc(100% - 4px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 4px) calc(100% - 4px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 4px),0 calc(100% - 4px));
+--n2:polygon(0 10px,5px 10px,5px 5px,10px 5px,10px 0,calc(100% - 10px) 0,calc(100% - 10px) 5px,calc(100% - 5px) 5px,calc(100% - 5px) 10px,100% 10px,100% calc(100% - 10px),calc(100% - 5px) calc(100% - 10px),calc(100% - 5px) calc(100% - 5px),calc(100% - 10px) calc(100% - 5px),calc(100% - 10px) 100%,10px 100%,10px calc(100% - 5px),5px calc(100% - 5px),5px calc(100% - 10px),0 calc(100% - 10px))}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;background:#06101e}
+body{color:var(--ink);font:22px/1.25 VT323,ui-monospace,monospace;overflow:hidden;-webkit-tap-highlight-color:transparent}
+#w{position:fixed;inset:0;width:100%;height:100%;image-rendering:crisp-edges;image-rendering:pixelated;z-index:0}
+#scan{position:fixed;inset:0;pointer-events:none;z-index:1;opacity:.45;background:repeating-linear-gradient(0deg,rgba(0,16,33,.13) 0 1px,transparent 1px 3px)}
+#ui{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;
+padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;width:min(760px,100%);margin:0 auto}
+.brand{font:14px/1 "Press Start 2P",monospace;color:#13294a;background:none;border:0;padding:10px 0;cursor:pointer;text-shadow:1px 1px 0 rgba(255,255,255,.4)}
+.brand span{color:#b51f5c}
+#ui:not([data-p=home]) .brand{color:var(--cyan);text-shadow:none}
+#ui:not([data-p=home]) .brand span{color:var(--pink)}
+.mini{font:13px/1 "Press Start 2P",monospace;min-height:38px;padding:8px 12px;background:rgba(8,20,38,.72);color:#c2d2e6;border:1px solid #5d7598;cursor:pointer}
+.mini:hover{border-color:var(--cyan)}
+.stage{flex:1;display:flex;flex-direction:column;width:min(760px,100%);margin:0 auto;min-height:0}
+.view{display:none;flex:1;flex-direction:column;align-items:center}
+.view.on{display:flex}
+p{margin:0}
+.mut{color:var(--muted)}
+.eye{font:13px/1.3 "Press Start 2P",monospace;color:var(--pink);letter-spacing:1px}
+.card{position:relative;width:min(540px,100%);background:rgba(12,24,43,.94);clip-path:var(--n2);padding:24px 26px;box-shadow:4px 6px 0 rgba(0,0,0,.4)}
+.center{text-align:center}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row.center{justify-content:center}
+button{font:inherit;color:inherit}
+.btn{font:400 15px/1.2 "Press Start 2P",monospace;cursor:pointer;min-height:48px;padding:13px 18px;color:var(--ink);background:#122037;border:2px solid var(--cyan);box-shadow:0 0 0 4px rgba(8,27,44,.6),0 0 18px rgba(93,227,249,.15);transition:background .15s}
+.btn:hover{background:#193249}
+.btn:active{transform:translate(1px,1px)}
+.btn:focus-visible,.mini:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #fff19d;outline-offset:3px}
+.btn.pink{background:var(--pink);border-color:#ff9cbf;color:#14081a;box-shadow:3px 3px 0 #6e0a37}
+.btn.gold{background:var(--gold);border-color:#fff0a6;color:#2a1d00;box-shadow:3px 3px 0 #6b4c00}
+.btn.ghost{border:1px solid #6a80a0;background:rgba(12,28,48,.85);box-shadow:3px 3px 0 rgba(3,16,36,.5)}
+.btn.big{width:100%;font-size:clamp(16px,4.4vw,22px);padding:20px 12px}
+/* home */
+#home{justify-content:space-between;text-align:center}
+.mast{margin-top:clamp(24px,7vh,80px)}
+h1{font:400 clamp(40px,11vw,86px)/1.05 "Press Start 2P",monospace;margin:0;color:#e6fbff;text-shadow:-4px 3px 0 var(--pink),4px -2px 0 #52d2e9}
+.subt{font:400 clamp(15px,3.6vw,20px)/1.3 "Press Start 2P",monospace;color:#7a1e48;margin:20px 0 12px}
+.desc{color:#5a2a55;font-size:24px}
+.pad{width:min(560px,100%);margin-top:auto;padding-top:30px;display:grid;gap:12px}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tools .btn{font-size:13px;padding:12px 6px}
+.foot{font:13px/1.4 "Press Start 2P",monospace;color:#8fb0cf;text-shadow:1px 1px 0 #02101f}
+/* hud */
+.hud{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) minmax(0,150px);gap:10px;align-items:start;width:min(700px,100%);margin:6px auto 0}
+.hbox{background:rgba(13,28,48,.92);clip-path:var(--n2);padding:10px 14px;min-height:64px}
+.hbox.r{text-align:right}
+.hbox small{display:block;font:13px/1 "Press Start 2P",monospace;color:#a4b6d3}
+.hbox b{display:block;font:400 clamp(24px,6vw,34px)/1.2 VT323,monospace;color:var(--cyan);font-variant-numeric:tabular-nums;white-space:nowrap;margin-top:4px}
+.hbox.r b{color:var(--pink)}
+.mid{text-align:center;padding-top:10px;display:grid;gap:7px;justify-items:center}
+#pips{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;min-height:13px}
+#pips i{width:13px;height:13px;background:#09172b;border:1px solid #7d8fa8}
+#pips i.now{background:var(--pink);border-color:#ff91bc;box-shadow:0 0 8px rgba(255,91,146,.6)}
+#zone,#pturn{font:13px/1.3 "Press Start 2P",monospace;color:#bcd6e6;text-shadow:1px 1px 0 #000}
+/* play */
+.pcard{margin-top:clamp(18px,5vh,60px);text-align:left}
+.prompt{font:400 clamp(28px,7vw,38px)/1.1 VT323,monospace;margin:12px 0 10px;color:#fff}
+.cd{margin-top:auto;width:auto;padding:16px 28px;text-align:center;color:#abc4db}
+.cd b{color:var(--cyan);font-weight:400}
+.controls{margin-top:auto;padding-top:28px;width:min(640px,100%)}
+.inrow{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:10px;align-items:center}
+.clock{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;font-size:30px;color:var(--cyan);border:2px solid rgba(103,220,237,.55);box-shadow:0 0 0 6px rgba(78,215,239,.08),0 0 22px rgba(56,192,229,.2);background:rgba(6,16,30,.7)}
+.clock.urgent{color:var(--pink);border-color:var(--pink)}
+input{width:100%;font:28px VT323,monospace;color:#fff;background:#081426;border:2px solid #4aa6c1;padding:10px 14px;min-height:58px;border-radius:0}
+.inrow .btn{min-height:58px;font-size:17px}
+.prog{height:4px;margin:6px 0 0 66px;background:#102336}
+.prog i{display:block;height:100%;width:100%;background:var(--cyan)}
+.err{color:#ffbad0;min-height:28px;margin-top:8px;text-align:center}
+.hint{color:var(--gold);min-height:24px;text-align:center;text-shadow:1px 1px 0 #000}
+#fixbox{margin:12px auto 0;width:100%}
+#fixbox p{margin-bottom:14px;color:#dfe8f6}
+.shake{animation:shake .25s}
+@keyframes shake{25%,75%{transform:translateX(-5px)}50%{transform:translateX(5px)}}
+/* reward */
+.rw{margin-top:clamp(20px,6vh,70px);text-align:center;--tier:#8ea5c2}
+.rw .ico{width:96px;image-rendering:pixelated;display:block;margin:0 auto 6px}
+.tname{font:400 clamp(20px,5vw,28px)/1.2 "Press Start 2P",monospace;color:var(--tier);margin:6px 0 12px}
+.locked{font-size:34px;color:#eef3ff;overflow-wrap:anywhere;margin-bottom:8px}
+.gain{font:14px/1.4 "Press Start 2P",monospace;color:var(--tier);margin-bottom:10px}
+.act{margin-top:auto;padding-top:22px;width:min(570px,100%);display:grid;gap:10px}
+/* ask */
+#ask{justify-content:center}
+#arena{position:relative;height:160px;margin-top:10px}
+#yes{position:absolute;left:50%;top:45%;transform:translate(-112%,-50%);font-size:20px;padding:18px 30px}
+#no{position:absolute;left:50%;top:45%;transform:translate(12%,-50%);transition:left .2s steps(4),top .2s steps(4)}
+/* end */
+#end{gap:16px;padding-bottom:20px}
+.endc{margin-top:16px}
+.endh{font:400 clamp(26px,7vw,46px)/1.1 "Press Start 2P",monospace;color:var(--cyan);margin:14px 0 12px}
+.bigd{font-size:clamp(60px,16vw,84px);line-height:1;color:var(--cyan);text-shadow:3px 3px 0 #10394b}
+.bigd span{font-size:34px}
+.note{white-space:pre-line;font-size:26px;color:#fff;margin:14px 0 0;text-align:left}
+.note b{display:block;margin-top:8px;font-weight:400;color:var(--gold);text-align:right}
+#share{margin:16px 0;font-size:25px;background:#081426;border:1px dashed var(--line);padding:12px 14px;word-break:break-word}
+.log{width:min(540px,100%);display:grid;gap:8px}
+.log div{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 16px;background:rgba(11,23,43,.92);border:1px solid #425671}
+.log .n{color:#667c9d;font-size:26px}
+.log small{display:block;color:var(--muted);font-size:18px}
+.log .s{text-align:right;font-size:24px}
+details.all{padding:0}
+details.all summary{cursor:pointer;list-style:none;padding:18px 22px;font:14px/1.3 "Press Start 2P",monospace;color:var(--cyan)}
+details.all summary::-webkit-details-marker{display:none}
+details.all[open] summary{border-bottom:1px solid #354963}
+.allin{padding:16px 20px 20px}
+.allin input{font-size:22px;min-height:46px;margin-bottom:12px}
+#all{max-height:48vh;overflow-y:auto;overscroll-behavior:contain;display:grid;gap:16px;padding-right:6px}
+#all h3{margin:0 0 6px;display:flex;gap:10px;align-items:center;font:400 14px/1.2 "Press Start 2P",monospace;border-bottom:1px solid #35465c;padding-bottom:6px}
+#all h3 img{width:34px;image-rendering:pixelated}
+#all h3 span{margin-left:auto;font-size:13px;color:var(--muted)}
+#all ul{list-style:none;margin:0;padding:0}
+#all li{display:flex;justify-content:space-between;padding:5px 8px;border-bottom:1px solid #253951;font-size:21px}
+#all li.mine{background:rgba(38,72,63,.75);color:#abf0d5}
+
+@keyframes pop{from{opacity:0;transform:translateY(-6px)}}
+dialog{color:var(--ink);background:#101c30;border:2px solid #5da7bb;padding:26px;max-width:600px;width:calc(100% - 32px);max-height:86vh;overflow:auto;box-shadow:8px 8px 0 rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(0,9,27,.75)}
+dialog h2{font:400 18px/1.3 "Press Start 2P",monospace;color:var(--cyan);margin:0 0 14px}
+dialog p{margin:0 0 12px;color:#c9d6e8}
+.legend{display:grid;gap:6px;margin:4px 0 18px}
+.legend div{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center}
+.legend img{width:44px;image-rendering:pixelated}
+@media(max-width:560px){.hud,.phud{grid-template-columns:minmax(0,108px) minmax(0,1fr) minmax(0,108px);gap:6px}.hbox{padding:9px 10px;min-height:56px}
+.inrow{grid-template-columns:44px minmax(0,1fr) auto;gap:8px}.clock{width:44px;height:44px;font-size:24px}.prog{margin-left:52px}.card{padding:20px 18px}.inrow .btn{padding:10px 12px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#scan{opacity:.25}}
+</style>
+</head>
+<body>
+<canvas id="w" aria-hidden="true"></canvas><div id="scan" aria-hidden="true"></div>
+<div id="ui" data-p="home">
+  <header class="top">
+    <button class="brand" id="homeBtn">THE DEEP<span> END</span></button>
+    <button class="mini" id="snd" aria-pressed="true">♫ Sound on</button>
+  </header>
+  <div class="hud" id="hud" hidden>
+    <div class="hbox"><small>Depth</small><b id="hDepth">0 m</b></div>
+    <div class="mid"><div id="pips"></div><span id="zone">Sunlit zone</span></div>
+    <div class="hbox r"><small>Score</small><b id="hPts">0</b></div>
+  </div>
+  <main class="stage">
+
+    <section class="view on" id="home">
+      <div class="mast">
+        <h1>The deep<br>end</h1>
+        <p class="subt" id="forwho">A one-question dive</p>
+        <p class="desc">1 prompt · 25 seconds · rarer answers sink deeper</p>
+      </div>
+      <div class="pad">
+        <button class="btn big" id="go">▼ Dive in ▼</button>
+        <div class="tools" style="grid-template-columns:1fr"><button class="btn ghost" id="howBtn">▸ How to play</button></div>
+        <p class="foot">One prompt · one gem · no pressure</p>
+      </div>
+    </section>
+
+    <section class="view" id="play">
+      <div class="card pcard"><p class="eye" id="pnum">Dive 1</p><h2 class="prompt">Will you be my…?</h2><p class="mut">▼ rarer answers sink deeper ▼</p></div>
+      <div class="card cd" id="cd">descending · the clock starts in <b id="count">3</b></div>
+      <div class="controls" id="controls" hidden>
+        <form id="f" autocomplete="off">
+          <div class="inrow"><div class="clock" id="clock" aria-label="Seconds remaining">25</div>
+            <input id="guess" placeholder="type one answer…" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="60" aria-label="Your answer">
+            <button class="btn pink" type="submit">Dive</button></div>
+          <div class="prog"><i id="bar"></i></div>
+        </form>
+        <div class="card" id="fixbox" hidden><p class="eye">A tiny course correction</p><p id="fixq"></p><div class="row"><button class="btn" id="fixyes">yes</button><button class="btn ghost" id="fixno">Keep typing</button></div></div>
+        <p class="err" id="msg" role="status" aria-live="polite"></p>
+        <p class="hint" id="ghint"></p>
+      </div>
+    </section>
+
+    <section class="view" id="reward">
+      <div class="card rw" id="rw"></div>
+      <div class="act"><p class="hint" id="rhint"></p><button class="btn big" id="again">Dive again ▼</button></div>
+    </section>
+
+    <section class="view" id="ask">
+      <div class="card center"><p class="eye">One last prompt</p><h2 class="prompt">So… is that a yes?</h2><p class="mut">You found the answer. Now it's your turn to answer.</p>
+        <div id="arena"><button class="btn gold" id="yes">Yes</button><button class="btn ghost" id="no">No</button></div></div>
+    </section>
+
+    <section class="view" id="end">
+      <div class="card center endc"><p class="eye">Will you be my…?</p><h2 class="endh" id="endh">She said yes</h2>
+        <div class="bigd" id="bigd">0<span> m</span></div><p class="mut" id="endsum" style="margin-top:12px"></p>
+        <p class="note" id="note" hidden></p><div id="share"></div>
+        <div class="row center"><button class="btn" id="copy">Copy result</button><button class="btn ghost" id="restart">Dive again</button></div>
+        <p class="mut" id="copied" role="status" style="margin-top:10px"></p></div>
+      <p class="mut center">▼ every dive, and every answer down there ▼</p>
+      <div class="log" id="log"></div>
+      <details class="card all" id="alld"><summary id="allsum">See every answer</summary>
+        <div class="allin"><input id="allq" placeholder="search all answers…" aria-label="Search all answers" autocapitalize="off" autocorrect="off" spellcheck="false"><div id="all"></div></div></details>
+    </section>
+
+  </main>
+</div>
+<dialog id="how" aria-label="How to play">
+  <h2>How to dive</h2>
+  <p>One prompt: <b>Will you be my…?</b> You get 3 seconds to read it, then 25 seconds to answer. The first accepted answer locks the dive.</p>
+  <p>Obvious answers barely count. Rare ones sink you deeper: every point takes you 10 meters down. Typos get a quick “did you mean” with the clock paused. Unrelated answers get no echo, so keep trying until the air runs out.</p>
+  <p>Dive as many times as you like. Somewhere at the bottom is a single gem answer, and hints surface if you get stuck.</p>
+  <div class="legend" id="legend"></div>
+  <button class="btn" id="howok">Got it</button>
+</dialog>
+
+<script>
+{
+/* ===== Personalize here ===== */
+const HER_NAME = "Nicole";        // e.g. "Sam": the home screen says "A dive for Sam"
+const YOUR_NAME = "Juju";       // signs your note
+const MESSAGE = "Way back when, we gave each other one hot seat question. And I said ~stay tuned. Well, I'm using it now, but I'm putting my own spin on it. I hope you can feel the 'depth' of my feelings here (haha pun intended). Have fun Nicole - this is for you.";         // your note, shown after she says yes (use \n for line breaks)
+const PREVIEW_MS = 3000, ANSWER_MS = 25000;
+/* ============================ */
+
+const TIERS = {
+  plankton:{name:"Plankton",pts:10,emoji:"🫧",c:"#8fd3e0",q:"The answer everyone blurts out."},
+  tooclever:{name:"Too Clever",pts:15,emoji:"🤡",c:"#ffa23c",q:"Everyone reaches for this one."},
+  schooler:{name:"Schooler",pts:30,emoji:"🐟",c:"#4de3ff",q:"Solid. Swims with the school."},
+  rare:{name:"Rare",pts:60,emoji:"🦑",c:"#ff4d5e",q:"Genuinely uncommon. Nice pull."},
+  deepcut:{name:"Deep Cut",pts:85,emoji:"🏮",c:"#b98cff",q:"True obscurity. Few go this deep."},
+  gem:{name:"One in a Million",pts:100,emoji:"🌟",c:"#ffd447",q:"The designated gem. Trench floor."}
+};
+const MISS = "⬛";
+
+/* Word bank. One answer per line: "answer/alias/alias: quip". No quip = tier default.
+   Add your own inside jokes anywhere (Deep Cut is the best spot). */
+const BANK = {
+plankton:`friend/friends/fren/frend/frens/friendo: The answer everyone blurts out.
+buddy/bud/buddies/budy: Very surface level.
+pal/pals: Pal. Wow.
+homie/homey/homeboy/homegirl/home girl/homeslice: Shallow waters, homie.
+neighbor/neighbour/neighbors/neighbours: It's a beautiful day in the neighborhood.
+classmate/class mate: We're not in school.
+coworker/co worker/colleague/workmate/work friend/work wife/work bestie: Strictly professional.
+roommate/roomie/flatmate/housemate/room mate: Splitting rent isn't the goal.
+teammate/team mate/team member: Go team, I guess.
+lab partner/study buddy/study partner/project partner: Group project energy.
+acquaintance/aquaintance: Barely in the water.
+pen pal/penpal/pen friend: Write that down… somewhere else.
+mate/dude/bro/brah/bruh/brother/sister/sis/sibling: Family-friendly, but no.
+cousin/cuz/coz: Please, no.
+mom/mother/mum/mommy/mama/momma: Absolutely not.
+dad/father/daddy/papa/pops: Absolutely not.
+grandma/grandmother/granny/nana/grandpa/grandfather/grandparent: Sweet, but no.
+aunt/auntie/aunty/uncle/niece/nephew/stepmom/stepdad/stepsister/stepbrother/in law/inlaw: Wrong family tree.
+son/daughter/child/kid/baby mama/twin: Very much no.
+family/fam: Close-ish, wrong door.
+guest/host/visitor: Make yourself at home, but no.
+student/pupil/apprentice/protege: Class dismissed.
+teacher/tutor/mentor/professor/coach/instructor/sensei/guru: Wise, but wrong.
+boss/manager/supervisor/employee/intern/employer/ceo: Let's keep HR out of it.
+assistant/personal assistant/secretary/receptionist: Can you take a memo? No.
+client/customer/patient/subscriber/follower/fan/stan: That's a parasocial relationship.
+landlord/tenant/lodger: Rent is due, romance is not.
+doctor/doc/dentist/nurse/surgeon/physician/vet/veterinarian/pharmacist: Say ahh. Still no.
+therapist/counselor/counsellor/psychologist/psychiatrist/life coach: That'll be $200 for the hour.
+lawyer/attorney/lawyer friend/accountant/banker/financial advisor/tax guy: Billable hours.
+chef/cook/personal chef/baker/sous chef: Delicious. Not it.
+driver/chauffeur/uber/uber driver/designated driver/dd/taxi/cab driver/lyft: Shotgun, but no.
+photographer/instagram photographer/camera man/cameraman/videographer: Get my good side, but no.
+barber/hairdresser/stylist/hair stylist/makeup artist/manicurist: Looking good, wrong answer.
+trainer/personal trainer/spotter/gym rat: Feel the burn, keep diving.
+babysitter/nanny/dog walker/pet sitter/house sitter/sitter/caretaker/caregiver: Responsible, but no.
+plumber/mechanic/electrician/handyman/contractor/carpenter/gardener/landscaper: Fixes things. Not this.
+maid/butler/servant/housekeeper/cleaner/janitor/valet: Downton Abbey says no.
+waiter/waitress/server/bartender/barista/cashier/sommelier: Can I get the check?
+pilot/captain/sailor/navigator/deckhand: Wrong boat.
+soldier/guard/bodyguard/security/security guard/bouncer/knight: Protective. Still plankton.
+witness/referee/ref/judge/juror/umpire/notary: Objection.
+priest/pastor/minister/officiant/rabbi/imam: Jumping way too far ahead.
+alibi/accomplice/getaway driver/lookout: Suspicious. Not it.
+reference/cosigner/co signer/guarantor: Fiscally romantic, not it.
+pet/dog/cat/puppy/kitty/goldfish/hamster: Good boy, wrong answer.
+enemy/nemesis/rival/arch nemesis/archenemy/frenemy/opponent: Wrong direction entirely.
+stranger/nobody/no one/someone: Shallow and vague.
+pillow/blanket/umbrella/alarm clock/calculator/wallet/atm/phone charger/charger/heater/space heater/blanket hog: Useful object, no.
+chair/couch/bed/mattress/footrest/coat rack: Furniture is not a relationship.
+coffee/tea/dinner/lunch/breakfast/snack/dessert/pizza/taco/sandwich/burrito/fries/chicken nugget/nugget: Hungry? Keep diving.
+gamer/player/streamer/youtuber/influencer/tiktoker: Like and subscribe. No.
+human/person of interest/people/humans/lady in waiting: Technically true.
+neighbor in need/good samaritan/hero/superhero/savior/saviour: Heroic, but wrong.
+ally/supporter/advocate/cheerleader/fan club: Supportive. Plankton.
+ghost/vampire/zombie/alien/robot/clown: Spooky, wrong.
+guide/tour guide/sherpa/translator/interpreter/narrator: Lead the way. Elsewhere.
+muse/model/subject/inspiration: Artsy, but shallow.`,
+
+tooclever:`wife/wifey/mrs/missus/missis/the mrs/wife material/wifey material: Bold. One step at a time.
+husband/hubby/hubs/mr: Wrong costume.
+spouse/life partner for real/marriage/married: Whoa there.
+fiancee/fiance/fiancée/fiancé/betrothed/bride/bride to be/future wife: Slow down, it's one question.
+valentine/valentines/valentine's/my valentine/val: Everyone reaches for this one.
+boyfriend/bf/boy friend/bae boyfriend: Close… but no.
+sugar mama/sugar mommy/sugar daddy/sugar baby/sugarmama: Nice try.
+netflix password/netflix/password/spotify/wifi password/wifi/hulu/disney plus/hbo/max password: Already have it.
+ex/ex girlfriend/ex gf/exgirlfriend/old flame: Never. Not even once.
+side chick/side piece/mistress/sidepiece/side: Absolutely not.
+friend with benefits/fwb/booty call/hookup/hook up/fling/one night stand/situationship: That's the problem we're solving.
+tinder match/match/bumble match/hinge match/online date: We're past the apps.
+lady and the tramp/romeo and juliet: Overplayed.
+prom queen/homecoming queen/beauty queen: Too obvious.
+soulmate forever/forever and always/forever and ever: Laying it on thick.
+everything and more/my whole entire world: Easy, poet.`,
+
+schooler:`best friend/bff/bestie/bestfriend/besty/best bud/best buddy/bestest friend/bestie for life/bff4l: Swims with the school.
+date/dinner date/movie date/coffee date/lunch date/date night/wedding date/date to the wedding: Getting warmer.
+prom date/prom/formal date/homecoming date/dance date/date to prom: Corsage acquired.
+plus one/plus 1/+1/plusone/plus-one: Good, but you can go deeper.
+partner in crime/partner in crimes/crime partner/bonnie: Solid. Keep sinking.
+gym buddy/gym partner/workout buddy/workout partner/running buddy/hiking buddy: Respectable.
+travel buddy/travel partner/adventure buddy/road trip buddy/adventure partner: Passport not required.
+cuddle buddy/cuddle partner/snuggle buddy/nap buddy/spooning partner/little spoon/big spoon: Below the surface now.
+emergency contact/in case of emergency: Practical and sweet.
+wingman/wingwoman/wing woman/hype woman/hype man/hypeman/hypewoman: Ironic, given the context.
+sidekick/side kick/robin/co pilot/copilot/first officer/navigator for life: Trusty. Keep going.
+ride or die/rideordie/day one/day 1/day ones: Loyal. Deeper.
+dance partner/duo/duo partner/tag team partner/doubles partner/karaoke partner: In sync. Not yet it.
+companion/confidant/confidante/date buddy/movie buddy/brunch buddy: Close company.
+crew/squad/gang/team: Bigger group than intended.
+woman/lady/gal: Getting warmer…
+special friend/close friend/good friend/dear friend/friend friend: Hmm, there's another word for that.
+date for life/lifelong friend/friend for life/friends forever: Warmer.
+date to the party/date to the formal/valentines date: Event-specific. Go deeper.
+crushie/crushee/crush friend: Hmm.`,
+
+rare:`sweetheart/sweetie/sweet heart/sweetie pie/sweety/sweets: Genuinely uncommon. Nice pull.
+partner/life partner/domestic partner/partner for life/partners: Below the thermocline.
+lover/lovers/love interest/paramour: Ooh, deep water.
+honey/hun/hon/honeybun/honey bun/honey bunny/hunny/honeypie/honey pie: Sticky. And rare.
+baby/babe/bae/babygirl/baby girl/babes/babey/bby/baby doll/babydoll/doll: Getting very warm.
+crush: Already true.
+person/my person/favorite person/favourite person/fav person/fave: You're my person.
+significant other/so/s.o./signficant other: So close it's suspicious.
+sunshine/ray of sunshine/sunny: Bright, even down here.
+darling/darlin/dear/dearest/dearie: Old-fashioned and deep.
+love/luv/my love/lovey/lovie/love bug/lovebug: Ooh.
+boo/boothang/boo thang/bootsie: Spooky and sweet.
+beloved/belovéd: Poetic.
+sugar/sugar plum/sugarplum/sugar pie/cupcake/cupcakes/pumpkin/pumpkin pie/muffin/cookie/peach/peaches/sweet pea/bean/jellybean/jelly bean/buttercup/cutie pie/cookie monster/marshmallow: A treat from the deep.
+angel/my angel/angel face: Heavenly. Not the bottom yet.
+princess/queen/my queen/empress/goddess/lady love/ladylove: Royalty, rare tier.
+beautiful/gorgeous/beauty/pretty/cutie/qt/cute/stunner/hottie: Accurate.
+sweet thing/main squeeze/squeeze/main girl/main: Main character energy.
+special someone/someone special/the girl/the special one: Warm. Very warm.
+girl/my girl/girly/girlie: So close it hurts.
+mine/all mine: Bold.
+kitten/kitty cat/bunny/snuggle bunny/snugglebug/snuggle bug/honeybee/bumblebee/bear/teddy bear/teddy/panda/koala: Pet names run deep.
+date night partner/movie night partner/forever date/permanent date: Warmer.
+steady/go steady/going steady/my steady: Vintage. Rare.
+heartthrob/heart throb/heartbeat/heart/my heart/sweet love: Thump thump.
+lady friend for life/companion for life: Getting there.`,
+
+deepcut:`soulmate/soul mate/twin flame/kindred spirit/soul sister/soulmates: True obscurity. Few go this deep.
+other half/better half/otherhalf/my other half/half: Seriously deep dive.
+lobster/lobsta/my lobster: She's your lobster.
+penguin/pebble/my penguin: Found the pebble.
+player 2/player two/p2/player2/player 2 has entered the game/co op partner/coop partner: Co-op mode unlocked.
+missing piece/puzzle piece/last piece: Puzzle almost done.
+forever/always/forever and a day/eternity: Gorgeous. Almost at the floor.
+love of my life/the love of my life/true love/one true love/the one/my one and only/one and only/endgame/otp: So deep the light is gone.
+everything/whole world/world/my world/my everything/universe/my universe: Big, from way down here.
+wonderwall: Anyway, here's Wonderwall.
+juliet/romeo/jules/julietta: Wherefore art thou… so deep?
+home/my home/safe place/happy place/comfort person: You feel like home.
+moon/moon of my life/my sun and stars/sun and stars/my moon: Moon of my life.
+anchor/lighthouse/north star/shooting star/lucky star/star: Navigating the abyss.
+number one/#1/no 1/number 1/numero uno/first choice: Number one with a bullet.
+first mate/mermaid/pearl/my pearl/starfish/sea otter/otter/significant otter: A treasure from the trench.
+swan/lovebird/lovebirds/love bird/mate for life: They mate for life.
+pam/jim/allie/noah/pam beesly/jim halpert: Some deep TV lore.
+cheese to my macaroni/peanut butter/pb to my j/pb and j/peanut butter to my jelly/jelly to my peanut butter/mac to my cheese/salt to my pepper: Perfect pairing.
+partner for every adventure/adventure for life/always and forever: Deep, deep, deep.
+happily ever after/fairytale/fairy tale/once upon a time: Storybook depths.
+person forever/forever person/forever love/forever girl: The pressure's crushing. One more push.
+lady friend forever/girlfriend material/gf material: Literally almost there.`,
+
+gem:`girlfriend/gf/girl friend/girlfren/girlfriendd/girlfriennd/gfriend/g friend/galfriend/gal friend/ladyfriend/lady friend/girlfrand/girlfrienddd/grlfriend/grlfrnd/girlfrnd/gurlfriend/gurlfren/girlfriendo/gfrnd: One in a million.`
+};
+const SPECIAL = {
+  "yes":"Patience. That question is still coming.","yeah":"Patience. That question is still coming.","ok":"Patience. That question is still coming.",
+  "no":"The trench doesn't accept that answer.","nope":"The trench doesn't accept that answer.",
+  "maybe":"No maybes at this depth.","nothing":"Rude. Try again.","idk":"Go deeper.","i dont know":"Go deeper.","what":"You heard the question.","huh":"You heard the question."
+};
+const HINTS = [[1,"Go deeper…"],[2,"Hint: it ends in “-friend”."],[3,"Hint: starts with G, ten letters."],[4,"g _ r l f r _ e n d"]];
+
+const $ = id => document.getElementById(id);
+const norm = s => s.normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().replace(/[’']/g,"")
+  .replace(/^\s*(will you be|be)\s+/,"").replace(/^\s*(my|a|an|the)\s+/,"").replace(/[^a-z0-9+#/ ]/g,"").replace(/\s+/g," ").trim();
+const key = s => norm(s).replace(/[ /]/g,"");
+const ANSWERS = [], index = new Map();
+for (const [tier, block] of Object.entries(BANK)) for (const line of block.split("\n")) {
+  const [names, quip] = line.split(/:\s(.+)/); if(!names.trim())continue;
+  const als = names.split("/").map(s=>s.trim()).filter(Boolean);
+  const i = ANSWERS.push({tier, name:als[0], quip:quip||TIERS[tier].q}) - 1;
+  for (const a of als) { const k=key(a); if(k && !index.has(k)) index.set(k,i); }
+}
+function lev(a,b){const d=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return d[b.length]}
+function fuzzy(k){let best=null,bd=9;for(const [al,i] of index){const lim=al.length>=8?2:al.length>=5?1:0;if(!lim||Math.abs(al.length-k.length)>lim)continue;const d=lev(k,al);if(d<=lim&&d<bd){bd=d;best=i}}return best}
+/* Catch-alls so real-but-unlisted answers still count. Returns {tier,name,quip} or null. */
+function generic(raw){
+  const n=norm(raw), k=key(raw);
+  if(k.includes("girlfriend")&&!/\bex\b/.test(n)) return {...ANSWERS[index.get("girlfriend")],name:n};
+  if(/(friend|fren)$/.test(k)) return {tier:"plankton",name:n,quip:"A friend of some kind. Near the surface."};
+  if(/(buddy|bud|pal|mate|partner|companion)$/.test(k)) return {tier:"schooler",name:n,quip:"Some kind of buddy. Swims with the school."};
+  if(/(babe|baby|honey|love|sweet|cutie|darling)/.test(k)) return {tier:"rare",name:n,quip:"A pet name from the deep."};
+  if(n.split(" ").length<=3 && /(er|or|ist|ian|ant|ent|ess|man|woman|guy|girl|boy|keeper|sitter|maker|walker|holder|lord|lady|mate|ee)$/.test(k) && k.length>=4)
+    return {tier:"plankton",name:n,quip:"A respectable role, but not the one."};
+  return null;
+}
+
+
+/* ================= state ================= */
+
+/* ================= state ================= */
+let S, timer=null, pendingFix=null, airEnd=0, airLeft=0;
+const fresh=()=>({phase:"home",dives:[],noTries:0});
+S=fresh();
+const total=()=>S.dives.reduce((s,d)=>s+(d?TIERS[d.tier].pts:0),0);
+const misses=()=>S.dives.filter(d=>!d||d.tier!=="gem").length;
+const hint=()=>{let h="";for(const [n,t] of HINTS)if(misses()>=n)h=t;return h};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ui=$("ui");
+const HUDVIEWS=["play","reward","ask"];
+function show(v){document.querySelectorAll(".view").forEach(e=>e.classList.toggle("on",e.id===v));S.phase=v;ui.dataset.p=v;$("hud").hidden=!HUDVIEWS.includes(v);ui.scrollTop=0}
+function hud(n){$("hPts").textContent=total();
+  $("pips").innerHTML=S.dives.map(d=>`<i style="background:${d?TIERS[d.tier].c:"#3a4658"}"></i>`).join("")+(n&&n>S.dives.length?`<i class="now"></i>`:"")}
+const zoneFor=m=>m<200?"Sunlit zone":m<1000?"Twilight zone":m<4000?"Midnight zone":m<6000?"Abyssal zone":"Hadal zone";
+
+/* ================= pixel ocean ================= */
+const cv=$("w"),g0=cv.getContext("2d");let g=g0;
+const SHRIMP=["...........a.a..","..........a..a..","....oooooo..a...","..oollllllo.a...",".olpppppppllo...","opppppppppwwo...","oppdpdpdppweo...","opdpdpdpppppppo.",".odppppppppoo...","..oo.o.o.o......","...a.a.a.a......"];
+const SHRIMP_PAL={o:"#5a1030",p:"#ff6f9a",l:"#ffc0d3",d:"#d94a78",w:"#ffffff",e:"#1a0710",a:"#ff9ab8"};
+const BOAT=[".......w......",".......ww.....",".......www....",".......wwww...",".......wwwww..",".......wwwwww.",".......k......","kkkkkkkkkkkkkk",".bbbbbbbbbbbb.","..bbbbbbbbbb.."];
+const BOAT_PAL={w:"#fff4e0",k:"#3a1d2e",b:"#8a3b3b"};
+const STAR=["...y...","..yyy..","yyywyyy",".ywwwy.","..yyy..",".yy.yy.","yy...yy"];
+const STAR_PAL={y:"#ffd447",w:"#ffffff"};
+const SKY=["#2d1f55","#4a2a72","#7a3a84","#b04f88","#e0688a","#ff8f86","#ffb894","#ffd3a6"];
+const SEA=["#3fa9cf","#2c8bb8","#216f9d","#185682","#124068","#0d2f52","#0a223f","#07182e","#05101f","#030812"];
+
+const R=(x,y,w,h,c)=>{if(c)g.fillStyle=c;g.fillRect(Math.round(x),Math.round(y),w,h)};
+function ell(cx,cy,rx,ry,c){g.fillStyle=c;cx=Math.round(cx);cy=Math.round(cy);
+  for(let dy=-ry;dy<=ry;dy++){const w=Math.floor(rx*Math.sqrt(Math.max(0,1-(dy*dy)/(ry*ry+.3))));g.fillRect(cx-w,cy+dy,2*w+1,1)}}
+function spr(rows,pal,x,y,s=1){x=Math.round(x);y=Math.round(y);
+  rows.forEach((r,j)=>{for(let i=0;i<r.length;i++){const c=pal[r[i]];if(c){g.fillStyle=c;g.fillRect(x+i*s,y+j*s,s,s)}}})}
+function eye(cx,y,dir){const x=Math.round(cx)-(dir<0?1:0);R(x,y,2,2,"#ffffff");R(dir>0?x+1:x,y,1,1,"#0a0712")}
+function band(cols,a,b,y,wy){const n=cols.length-1;let t=(wy-a)/(b-a)*n;t=Math.max(0,Math.min(n,t));let i=Math.floor(t),f=t-i;if(i>=n){i=n;f=0}
+  g.fillStyle=cols[i];g.fillRect(0,y,W,1);
+  if(f>.5&&i<n){g.fillStyle=cols[i+1];if(f>.84)g.fillRect(0,y,W,1);else for(let x=(wy&1);x<W;x+=2)g.fillRect(x,y,1,1)}}
+
+/* --- creatures --- */
+function bub(x,y,r){g.globalAlpha=.4;ell(x,y,r,r,"#bfefff");g.globalAlpha=1;R(x-r+1,y-r+1,1,1,"#ffffff");if(r>2)R(x-r+1,y-r+2,1,1,"#ffffff")}
+function plank(x,y,t){bub(x,y,4);bub(x+7,y-5+Math.round(Math.sin(t*2)),2);bub(x-6,y+4,2);bub(x+3,y+8,1);
+  R(x+9,y+3,2,1,"#9ff0c8");R(x-10,y-3,1,2,"#9ff0c8");R(x-2,y-9,2,1,"#c8ffe4");R(x+5,y+2,1,1,"#c8ffe4")}
+function fish(x,y,dir,t,b="#4de3ff",s="#1d8fb5",l="#b8f6ff"){
+  const F=d=>Math.round(x+d*dir);
+  for(let i=0;i<3;i++)R(F(-6-i),y-1-i,1,3+2*i,s);
+  ell(x,y,5,3,b);ell(x+dir,y+1,3,1,l);R(F(-1),y-2,1,5,s);R(Math.min(F(-2),F(0)),y-4,3,1,s);eye(x+3*dir,y-1,dir)}
+function puffer(x,y,dir,t,r=6){const F=d=>Math.round(x+d*dir);
+  for(let a=0;a<12;a++){const an=a/12*6.283;R(x+Math.cos(an)*(r+2),y+Math.sin(an)*(r+2),1,1,"#c25e14")}
+  R(Math.min(F(-r-2),F(-r-1)),y-2,2,5,"#c25e14");
+  ell(x,y,r,r,"#ff9a3c");ell(x,y+2,r-2,r-3,"#ffd08a");ell(x-dir,y,1,r-1,"#fff4e0");ell(x-dir*4,y,0,r-2,"#fff4e0");
+  eye(x+3*dir,y-3,dir);R(Math.min(F(r),F(r+1)),y,2,2,"#ff2e4d");R(Math.min(F(3),F(4)),y+3,2,1,"#8a2a10")}
+function squid(x,y,t){const fin="#c9303f";
+  R(x-6,y-8,2,3,fin);R(x+5,y-8,2,3,fin);
+  ell(x,y-2,4,7,"#ff4d5e");ell(x-1,y-4,1,4,"#ff8a94");
+  R(x-2,y+3,2,2,"#ffffff");R(x+1,y+3,2,2,"#ffffff");R(x-1,y+4,1,1,"#1a0710");R(x+2,y+4,1,1,"#1a0710");
+  for(let k=0;k<6;k++){const tx=x-3+k*1.3;for(let i=0;i<9+(k%2)*3;i++)R(tx+Math.sin(t*3+i*.5+k)*1.3,y+6+i,1,1,i>6?fin:"#ff4d5e")}}
+function jelly(x,y,t){g.globalAlpha=.75;
+  for(let dy=-5;dy<=0;dy++){const w=Math.floor(6*Math.sqrt(1-(dy*dy)/26));R(x-w,y+dy,2*w+1,1,"#ff9ad5")}
+  R(x-6,y,13,1,"#ffd0ee");
+  for(let k=0;k<4;k++)for(let i=1;i<11;i++)R(x-4+k*3+Math.sin(t*2+i*.6+k),y+i,1,1,"#e080c0");
+  g.globalAlpha=1;R(x-2,y-3,1,1,"#ffffff");R(x-3,y-2,1,1,"#ffe6f6")}
+function angler(x,y,dir,t){const F=d=>Math.round(x+d*dir),lx=F(10),ly=y-13,p=.75+Math.sin(t*3)*.25;
+  g.globalAlpha=.08*p;ell(lx,ly,12,12,"#ffe36b");g.globalAlpha=.16*p;ell(lx,ly,7,7,"#ffe36b");g.globalAlpha=.4*p;ell(lx,ly,3,3,"#ffe36b");g.globalAlpha=1;
+  [[2,-6],[3,-8],[4,-10],[5,-11],[6,-12],[7,-13],[8,-14],[9,-14]].forEach(([a,b])=>R(F(a),y+b,1,1,"#7a6a9e"));
+  R(lx-1,ly,3,1,"#ffe36b");R(lx,ly-1,1,3,"#ffe36b");R(lx,ly,1,1,"#ffffff");
+  R(F(-9),y-3,1,7,"#46375f");R(F(-10),y-5,1,11,"#3a2d52");R(F(-11),y-6,1,13,"#3a2d52");
+  ell(x,y,8,6,"#2e2346");ell(x-dir,y-3,6,2,"#46375f");
+  ell(F(5),y+2,3,2,"#0b0612");
+  [[4,1],[6,1],[5,3],[7,3]].forEach(([a,b])=>R(F(a),y+b,1,1,"#ffffff"));
+  eye(x+3*dir,y-3,dir);R(F(-2),y+3,3,1,"#46375f")}
+function oys(x,y,open,t){x=Math.round(x);y=Math.round(y);
+  if(open>.05){g.globalAlpha=.10*open;ell(x,y-10,26,18,"#ffd447");g.globalAlpha=.2*open;ell(x,y-8,14,10,"#ffe98a");g.globalAlpha=1}
+  ell(x,y,12,4,"#5e4d80");ell(x,y+2,11,2,"#4a3c68");ell(x,y-1,10,2,"#f1e2ff");
+  if(open>.05){const sy=Math.round(y-8-open*10);spr(STAR,STAR_PAL,x-7,sy-7,2);
+    for(let k=0;k<6;k++){const a=t*.8+k*1.047,r=17+Math.sin(t*3+k)*3,sx=Math.round(x+Math.cos(a)*r),sy2=Math.round(sy+Math.sin(a)*r*.7);
+      R(sx,sy2,1,1,"#ffffff");if(((t*4+k)%2)<1){R(sx-1,sy2,3,1,"#fff6c0");R(sx,sy2-1,1,3,"#fff6c0")}}}
+  else{g.globalAlpha=.5+Math.sin(t*2.5)*.35;R(x-7,y-3,15,1,"#ffd447");g.globalAlpha=1}
+  const ly=y-3-Math.round(open*22);
+  ell(x,ly,12,3,"#8577ad");[[-8,-1],[-3,-2],[3,-2],[8,-1]].forEach(([a,b])=>R(x+a,ly+b,2,1,"#a89ad0"))}
+function missIco(x,y){ell(x,y+2,7,4,"#3a4658");ell(x,y+1,5,2,"#4b5a72");R(x-3,y,1,1,"#a9bedb");R(x+2,y,1,1,"#a9bedb");R(x-1,y+3,3,1,"#a9bedb");
+  R(x+6,y-5,1,1,"#bfefff");R(x+8,y-8,2,2,"#bfefff")}
+function kelp(x,base,h,t){for(let i=0;i<h;i++){const xo=Math.round(Math.sin(i*.22+t*1.3+x*.7)*1.6*(i/h));
+  R(x+xo,base-i,1,1,"#2f8f5b");if(i%5===2)R(x+xo+1,base-i,2,1,"#4fbf7a");if(i%5===4)R(x+xo-2,base-i,2,1,"#3aa868")}}
+
+/* --- icons for the HTML (creatures drawn to tiny canvases) --- */
+const icoCache={};
+function icon(kind){if(icoCache[kind])return icoCache[kind];
+  const c=document.createElement("canvas");c.width=32;c.height=28;g=c.getContext("2d");const x=16,y=14;
+  ({plankton:()=>plank(x,y,0),tooclever:()=>puffer(x,y,1,0),schooler:()=>{fish(x-3,y-5,1,0);fish(x+4,y+5,1,0)},
+    rare:()=>squid(x,y-4,0),deepcut:()=>angler(x-4,y+6,1,1.6),gem:()=>spr(STAR,STAR_PAL,x-3,y-3),miss:()=>missIco(x,y)})[kind]();
+  if(kind==="gem"){g.globalAlpha=.25;ell(x,y,9,9,"#ffd447");g.globalAlpha=1;spr(STAR,STAR_PAL,x-3,y-3);R(x+7,y-8,1,1,"#fff");R(x-8,y+6,1,1,"#fff")}
+  g=g0;return icoCache[kind]=c.toDataURL()}
+
+/* ================= sound (synthesized, no files) ================= */
+let actx=null,sound=true;
+function ac(){actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==="suspended")actx.resume();return actx}
+function tone(f=440,dur=.15,delay=0,type="square",vol=.05,f2=f){if(!sound)return;try{const a=ac(),o=a.createOscillator(),v=a.createGain(),t0=a.currentTime+delay;
+  o.type=type;o.frequency.setValueAtTime(f,t0);o.frequency.exponentialRampToValueAtTime(Math.max(30,f2),t0+dur);
+  v.gain.setValueAtTime(0,t0);v.gain.linearRampToValueAtTime(vol,t0+.01);v.gain.exponentialRampToValueAtTime(.0008,t0+dur);
+  o.connect(v);v.connect(a.destination);o.start(t0);o.stop(t0+dur+.03)}catch{}}
+function splash(){if(!sound)return;tone(300,.5,0,"sine",.05,60);try{const a=ac(),n=a.createBuffer(1,Math.floor(a.sampleRate*.4),a.sampleRate),d=n.getChannelData(0);
+  for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length);
+  const s=a.createBufferSource(),fl=a.createBiquadFilter(),v=a.createGain();s.buffer=n;fl.type="lowpass";fl.frequency.value=900;v.gain.value=.16;
+  s.connect(fl);fl.connect(v);v.connect(a.destination);s.start()}catch{}}
+const SFX={
+  tick:()=>tone(880,.05,0,"square",.025),
+  go:()=>{tone(523,.1);tone(784,.14,.1)},
+  hurry:()=>tone(660,.06,0,"square",.03),
+  buzz:()=>tone(140,.2,0,"sawtooth",.04,90),
+  fix:()=>tone(700,.08,0,"triangle",.05,900),
+  boop:()=>tone(330,.08,0,"square",.04,200),
+  sink:()=>tone(520,1.6,0,"sine",.035,80),
+  miss:()=>tone(220,.6,0,"triangle",.05,80),
+  land:t=>{const b={plankton:262,tooclever:247,schooler:330,rare:392,deepcut:440}[t]||262;
+    [1,1.26,1.5].forEach((m,i)=>tone(b*m,.28,i*.09,"triangle",.06));
+    if(t==="deepcut")tone(b*2,.5,.3,"triangle",.05);if(t==="tooclever")tone(220,.4,.32,"square",.03,110)},
+  gem:()=>[523,659,784,1047,1319].forEach((f,i)=>tone(f,.35,i*.11,"square",.04)),
+  yes:()=>[523,659,784,659,784,1047].forEach((f,i)=>tone(f,.3,i*.13,"triangle",.07))};
+function shake(el){el.classList.remove("shake");void el.offsetWidth;el.classList.add("shake")}
+
+
+const calm=matchMedia("(prefers-reduced-motion: reduce)").matches;
+let prevD=0,vel=0,W=200,H=300,surfY=0,visD=0,tgtD=0,last=0,stime=0,floorR=0,floorT=0,oyster=0,oysterT=0,shx=0,shy=0,lastM=-1,lastZ="",parts=[];
+const BUB=Array.from({length:60},()=>({x:Math.random(),y:Math.random(),s:Math.random()*.016+.005,r:Math.random()<.7?1:2}));
+const FISH=Array.from({length:22},()=>({x:Math.random(),y:Math.random()*1500,s:Math.random()*.014+.008,z:Math.floor(Math.random()*2)+1,d:Math.random()<.5?-1:1}));
+const CRE=[];for(let m=60,i=0;m<12000;m+=240,i++)CRE.push({m,i,t:m<220?"plank":m<700?(i%2?"puffer":"school"):m<1400?(i%2?"jelly":"squid"):["angler","jelly","squid","angler"][i%4],seed:i*1.73,sp:.22+(i*37%10)/45});
+const PXM=.35; /* screen pixels per meter, same scale as the reference */
+function resize(){W=Math.ceil(innerWidth/3);H=Math.ceil(innerHeight/3);cv.width=W;cv.height=H;g0.imageSmoothingEnabled=false;if(!surfY)surfY=H*.56;if(!shy){shx=W*.5;shy=surfY+16}}
+addEventListener("resize",resize);resize();
+const mix=(a,b,t)=>`rgb(${a.map((v,i)=>Math.round(v+(b[i]-v)*t)).join(",")})`;
+function cloud(x,y,s){x=Math.round(x);y=Math.round(y);[[0,6,30,4],[4,3,22,4],[9,0,10,4],[18,1,9,4]].forEach(([a,b,w,h])=>R(x+a*s,y+b*s,w*s,h*s,"#ffd6dc"));R(x,y+9*s,30*s,1,"#f4a3b5")}
+function burst(c,n=24){for(let i=0;i<n;i++){const a=Math.random()*6.283,v=Math.random()*.8+.3;parts.push({x:shx,y:shy,vx:Math.cos(a)*v,vy:Math.sin(a)*v,c,life:50+Math.random()*30,gr:0})}}
+function confetti(){const cols=["#ffd447","#ff6f9a","#4de3ff","#b98cff","#ffffff"];
+  for(let i=0;i<150;i++)parts.push({x:Math.random()*W,y:-Math.random()*H*.6,vx:(Math.random()-.5)*.3,vy:Math.random()*.5+.3,c:cols[i%5],life:400,gr:.004,sq:1})}
+
+function frame(now){
+  const dt=Math.min(40,now-(last||now));last=now;if(!calm)stime+=dt;const t=stime/1000;
+  const ease=k=>calm?1:Math.min(1,dt*k);
+  visD+=(tgtD-visD)*ease(.0022);if(Math.abs(tgtD-visD)<.5)visD=tgtD;
+  const dv=(visD-prevD)*PXM;prevD=visD;vel+=(dv-vel)*.3; /* screen px the world moved this frame */
+  const ph=S.phase;
+  const sT=ph==="home"?H*.56:ph==="end"?H*.2-Math.min(visD,1e4)*PXM:H*.24-Math.min(visD,1e4)*PXM;
+  surfY+=(sT-surfY)*ease(.003);
+  floorR+=(floorT-floorR)*ease(.0022);oyster+=(oysterT-oyster)*ease(.003);
+  const deep=Math.min(1,visD/2600);
+  const og=g.createLinearGradient(0,0,0,H);og.addColorStop(0,mix([58,166,205],[8,22,40],deep));og.addColorStop(1,mix([18,78,120],[2,6,14],deep));
+  g.fillStyle=og;g.fillRect(0,0,W,H);
+  if(surfY>-2){
+    const sg=g.createLinearGradient(0,0,0,Math.max(1,surfY));sg.addColorStop(0,"#3a2668");sg.addColorStop(.45,"#b04f88");sg.addColorStop(.8,"#ff8f86");sg.addColorStop(1,"#ffd3a6");
+    g.fillStyle=sg;g.fillRect(0,0,W,Math.ceil(surfY)+2);
+    ell(W*.76,surfY,14,14,"#ffc98a");ell(W*.76,surfY,10,10,"#ffe3b0");ell(W*.76,surfY,6,6,"#fff2d6");
+    const sy=surfY-H*.56;
+    cloud(W*.06+(calm?0:Math.sin(t*.05)*5),sy+H*.12,1);cloud(W*.5,sy+H*.07,1);cloud(W*.3,sy+H*.3,1);cloud(W*.82,sy+H*.2,1);
+    spr(BOAT,BOAT_PAL,W*.3-7,surfY-9+(calm?0:Math.round(Math.sin(t*1.6))));
+    g.beginPath();g.moveTo(0,surfY);for(let x=0;x<=W+3;x+=3)g.lineTo(x,surfY+(calm?0:Math.sin(x*.05+t*.8)*1.2));g.lineTo(W,H);g.lineTo(0,H);g.closePath();g.fillStyle=og;g.fill();
+    g.globalAlpha=.55;for(let x=0;x<W;x+=6)R(x,surfY+(calm?0:Math.sin(x*.05+t*.8)*1.2),3,1,"#c9f1ff");
+    for(let i=0;i<6;i++)R(W*.76-6+Math.sin(t*1.3+i*1.7)*8,surfY+3+i*2,3+(i%3)*2,1,"#ffe0b0");g.globalAlpha=1}
+  if(surfY<H*.75&&deep<.6){g.fillStyle=`rgba(200,240,255,${.05*(1-deep/.6)})`;
+    for(let i=0;i<4;i++){g.beginPath();g.moveTo(W*(i*.25+.08),Math.max(0,surfY));g.lineTo(W*(i*.25+.3),H);g.lineTo(W*(i*.25+.45),H);g.closePath();g.fill()}}
+  g.globalAlpha=.3;
+  for(const f of FISH){const yy=((f.y-visD*PXM*.6)%(H+60)+(H+60))%(H+60)-20;if(yy<surfY+14)continue;
+    let xx=(f.x*W+(calm?0:stime*f.s*f.d))%(W+30);if(xx<-15)xx+=W+30;
+    ell(xx,yy,3*f.z,f.z,"#020812");R(xx-f.d*(3*f.z+2),yy-f.z,2,2*f.z+1,"#020812")}
+  g.globalAlpha=1;
+  /* shrimp position: centered on home, left of center while diving */
+  const tx=ph==="home"?W*.5:W*.22,ty=(ph==="home"?surfY+16:Math.max(surfY+20,H*.6))+Math.min(H*.14,vel*5);
+  shx+=(tx-shx)*ease(.004);shy+=(ty-shy)*ease(.004);
+  for(const c of CRE){const y=shy+(c.m-visD)*PXM;if(y<-30||y>H+30||y<surfY+14)continue;
+    const v=Math.sin(t*c.sp+c.seed),x=W*.55+v*W*.32,d=Math.cos(t*c.sp+c.seed)>0?1:-1;
+    if(c.t==="plank")plank(x,y,t);else if(c.t==="puffer")puffer(x,y,d,t);else if(c.t==="school"){for(let i=0;i<5;i++)fish(x-d*((i%3)*12+(i>2?6:0)),y+(i>2?8:0)-(i%3)*3,d,t)}
+    else if(c.t==="jelly")jelly(x,y+Math.sin(t+c.i)*4,t);else if(c.t==="squid")squid(x,y,t);else angler(x,y,d,t)}
+  if(floorR>.01){const fy=Math.round(H+24-floorR*H*.3);
+    for(let x=0;x<W;x++){const top=fy+Math.round(Math.sin(x*.09)*3+Math.sin(x*.23)*1.5);R(x,top,1,H-top+2,"#120d24");R(x,top,1,1,"#2a2148")}
+    ell(W*.12,fy+3,10,6,"#1c1536");ell(W*.88,fy+1,14,8,"#1c1536");
+    [[.3,12],[.76,9]].forEach(([a,h])=>{const x=Math.round(W*a);for(let i=0;i<h;i++){R(x,fy-i,1,1,"#b84a73");if(i%3===1){R(x-2,fy-i-1,2,1,"#b84a73");R(x+1,fy-i-2,2,1,"#d4608a")}}});
+    oys(W*.55,fy-4,oyster,t)}
+  const streak=Math.min(10,Math.abs(vel)*1.1);
+  for(const b of BUB){if(!calm){b.y-=(b.s*dt*3+vel*(.6+b.r*.3))/H;if(b.y<0){b.y+=1;b.x=Math.random()}if(b.y>1){b.y-=1;b.x=Math.random()}}const by=b.y*H;if(by<surfY+3)continue;
+    g.fillStyle=b.r===1?"rgba(178,243,240,.3)":"rgba(159,229,243,.4)";g.fillRect(Math.round(b.x*W),Math.round(by),b.r,b.r+Math.round(streak*b.r*.6))}
+  spr(SHRIMP,SHRIMP_PAL,shx-8,Math.round(shy+(calm?0:Math.sin(t*2)*1.5))-5);
+  if(vel>.3){g.globalAlpha=Math.min(.8,vel*.25);for(let i=0;i<8;i++)R(shx-8+((i*5+Math.round(t*20))%14),shy-6-i*3-((t*40+i*9)%6),1,1+Math.round(vel*.6),"#d8f6ff");g.globalAlpha=1}
+  g.globalAlpha=.6;for(let i=0;i<5;i++){const by=shy-8-((t*14+i*7)%32);if(by>surfY+2)R(shx+6+Math.sin(i+t*2)*2,by,1,1,"#d8f6ff")}g.globalAlpha=1;
+  parts=parts.filter(p=>p.life>0&&p.y<H+4);
+  for(const p of parts){p.x+=p.vx;p.y+=p.vy;p.vy+=p.gr;p.life--;if(!p.gr){p.vx*=.96;p.vy*=.96}
+    g.globalAlpha=p.sq?1:Math.min(1,p.life/30);R(p.x,p.y,p.sq?2:1,p.sq?(Math.sin(t*8+p.x)>0?2:1):1,p.c)}
+  g.globalAlpha=1;
+  const vg=g.createLinearGradient(0,H*.73,0,H);vg.addColorStop(0,"rgba(3,11,23,0)");vg.addColorStop(1,"rgba(3,11,23,.85)");g.fillStyle=vg;g.fillRect(0,Math.floor(H*.73),W,H);
+  if(ph!=="home"){const rx=W-5;g.fillStyle="rgba(172,217,232,.3)";g.fillRect(rx,Math.max(0,Math.round(surfY)),1,H);
+    const first=Math.max(0,Math.floor(visD/100)-4);for(let i=0;i<16;i++){const d=(first+i)*100,y=Math.round(shy+(d-visD)*PXM);if(y<surfY||y>H)continue;
+      g.fillStyle=d%500===0?"rgba(200,230,240,.55)":"rgba(152,204,221,.3)";g.fillRect(rx-(d%500===0?4:2),y,d%500===0?4:2,1)}}
+  const m=Math.round(visD);if(m!==lastM){lastM=m;$("hDepth").textContent=m.toLocaleString()+" m";const z=zoneFor(m);if(z!==lastZ){lastZ=z;$("zone").textContent=z}}
+  requestAnimationFrame(frame)}
+
+/* ================= main dive ================= */
+function stopAll(){clearInterval(timer);timer=null;}
+function startDive(){
+  stopAll();if(S.dives.some(d=>d&&d.tier==="gem")){restart(true)}
+  floorT=0;oysterT=0;splash();
+  const n=S.dives.length+1;hud(n);$("pnum").textContent=`Dive ${n}`;
+  $("ghint").textContent=hint();$("cd").hidden=false;$("controls").hidden=true;$("count").textContent="3";
+  show("play");const end=Date.now()+PREVIEW_MS;let lastC=3;SFX.tick();
+  timer=setInterval(()=>{const left=end-Date.now(),c=Math.ceil(left/1000);
+    if(left<=0){clearInterval(timer);beginAnswer()}else if(c!==lastC){lastC=c;$("count").textContent=c;SFX.tick()}},80)}
+function beginAnswer(){
+  $("cd").hidden=true;$("controls").hidden=false;closeFix();$("msg").textContent="";$("guess").value="";$("guess").focus();SFX.go();runAir(ANSWER_MS)}
+function runAir(ms){
+  clearInterval(timer);airEnd=performance.now()+ms;let lastS=-1;
+  timer=setInterval(()=>{const left=Math.max(0,airEnd-performance.now()),s=Math.ceil(left/1000);
+    $("bar").style.width=(left/ANSWER_MS*100)+"%";
+    if(s!==lastS){lastS=s;$("clock").textContent=s;$("clock").classList.toggle("urgent",s<=5);if(s<=5&&s>0)SFX.hurry()}
+    if(left<=0){clearInterval(timer);timeUp()}},80)}
+function pauseAir(){clearInterval(timer);airLeft=Math.max(0,airEnd-performance.now())}
+function closeFix(){$("fixbox").hidden=true;$("f").hidden=false}
+function lookup(raw){
+  const k=key(raw);if(!k)return null;
+  const i=index.get(k);if(i!==undefined)return ANSWERS[i];
+  const gg=generic(raw);if(gg&&gg.tier==="gem")return gg;
+  if(SPECIAL[norm(raw)])return {special:SPECIAL[norm(raw)]};
+  if(gg&&gg.tier!=="plankton")return gg;
+  const f=fuzzy(k);if(f!==null)return {fix:ANSWERS[f]};
+  return gg}
+function timeUp(){
+  const raw=$("guess").value.trim(),hit=raw?lookup(raw):null;
+  if(hit&&hit.tier){land(hit);return}
+  S.dives.push(null);hud();SFX.miss();reward(null)}
+function submit(e){
+  e.preventDefault();if(S.phase!=="play"||$("controls").hidden)return;
+  const raw=$("guess").value.trim();if(!raw)return;
+  const hit=lookup(raw);
+  if(!hit){$("msg").textContent=`“${raw}”: no echo. try again`;SFX.buzz();shake($("guess"));$("guess").select();return}
+  if(hit.special){$("msg").textContent=hit.special;SFX.boop();$("guess").select();return}
+  if(hit.fix){pauseAir();SFX.fix();pendingFix=hit.fix;$("msg").textContent="";$("f").hidden=true;$("fixbox").hidden=false;
+    $("fixq").innerHTML=`You typed “${esc(raw)}”. Did you mean <b style="color:var(--cyan);font-weight:400">${esc(hit.fix.name)}</b>? The clock is paused.`;
+    $("fixyes").textContent=hit.fix.name;$("fixyes").focus();return}
+  land(hit)}
+function land(hit){
+  clearInterval(timer);
+  const typed=norm($("guess").value)||hit.name;
+  const d={tier:hit.tier,name:hit.tier==="gem"?"girlfriend":typed,quip:hit.quip};
+  S.dives.push(d);hud();$("guess").blur();
+  tgtD=total()*10;splash();SFX.sink();burst(TIERS[d.tier].c);
+  if(d.tier==="gem"){floorT=1;SFX.gem()}else SFX.land(d.tier);
+  reward(d)}
+function reward(d){
+  const t=d?TIERS[d.tier]:null,c=t?t.c:"#8ea5c2";
+  $("rw").style.setProperty("--tier",c);
+  $("rw").innerHTML=`<img class="ico" src="${icon(d?d.tier:"miss")}" alt=""><p class="tname">${t?t.name:"Drifting"}</p>`+
+    `<p class="locked">${d?`“${esc(d.name)}”`:"Out of air"}</p><p class="gain">${d?`+${t.pts} pts · sink ${(t.pts*10).toLocaleString()} m`:"No descent this dive"}</p>`+
+    `<p class="mut">${d?esc(d.quip):"The clock ran out. The trench is patient."}</p>`;
+  const gem=d&&d.tier==="gem";
+  $("again").textContent=gem?"✦ Open the oyster ✦":"Dive again ▼";$("again").className=gem?"btn big gold":"btn big";
+  $("rhint").textContent=gem?"Something is glowing on the trench floor.":hint();
+  show("reward");$("again").focus()}
+function openGem(){oysterT=1;confetti();splash();SFX.yes();$("again").disabled=true;
+  setTimeout(()=>{$("again").disabled=false;show("ask")},calm?50:1500)}
+function flee(e){
+  if(S.noTries>=5)return;e.preventDefault();S.noTries++;SFX.boop();
+  const no=$("no"),A=$("arena").getBoundingClientRect(),b=no.getBoundingClientRect();
+  no.style.transform="none";no.style.left=Math.random()*(A.width-b.width)+"px";no.style.top=Math.random()*(A.height-b.height)+"px";
+  no.textContent=["No","Nope?","Are you sure?","Really?","Think again","Ok fine, yes"][S.noTries];
+  if(S.noTries>=5)no.className="btn gold"}
+function yes(){finish();show("end");confetti();SFX.yes()}
+function finish(){
+  $("endh").textContent=HER_NAME?`${HER_NAME} said yes`:"She said yes";
+  $("bigd").innerHTML=`${(total()*10).toLocaleString()}<span> m</span>`;
+  const n=S.dives.length;$("endsum").textContent=`${total()} pts · ${n} ${n===1?"dive":"dives"} · found the gem on dive ${n}`;
+  if(MESSAGE){$("note").hidden=false;$("note").innerHTML=esc(MESSAGE)+(YOUR_NAME?`<b>— ${esc(YOUR_NAME)}</b>`:"")}
+  $("share").textContent=shareText();
+  $("log").innerHTML=S.dives.map((d,i)=>{const t=d?TIERS[d.tier]:null;
+    return `<div><span class="n">${i+1}</span><span>${d?`“${esc(d.name)}”`:"Out of air"}<small>${t?t.name:"Drifting"}</small></span><span class="s" style="color:${t?t.c:"#8ea5c2"}">${t?"+"+t.pts:"0"}</span></div>`}).join("");
+  renderAll()}
+function renderAll(){
+  const q=key($("allq").value||""),mine=new Set(S.dives.filter(Boolean).map(d=>index.get(key(d.name))).filter(i=>i!==undefined));
+  $("all").innerHTML=["gem","deepcut","rare","schooler","tooclever","plankton"].map(t=>{const tt=TIERS[t];
+    const items=ANSWERS.map((a,i)=>[a,i]).filter(([a])=>a.tier===t&&(!q||key(a.name).includes(q)));
+    if(!items.length)return "";
+    return `<section><h3 style="color:${tt.c}"><img src="${icon(t)}" alt="">${tt.name}<span>${tt.pts} pts · ${items.length}</span></h3><ul>${items.map(([a,i])=>`<li class="${mine.has(i)?"mine":""}"><span>${esc(a.name)}</span><span>${mine.has(i)?"yours":""}</span></li>`).join("")}</ul></section>`}).join("")||`<p class="mut">“${esc($("allq").value)}”: no echo.</p>`}
+const divesRow=()=>S.dives.map(d=>d?TIERS[d.tier].emoji:MISS).join("");
+const shareText=()=>`🦐 Will you be my…? · ${(total()*10).toLocaleString()} m · ${total()} pts  ${divesRow()} · YES 💖`;
+async function copy(){
+  try{await navigator.clipboard.writeText(shareText());$("copied").textContent="Copied. Now send it to "+(YOUR_NAME||"me")+"."}
+  catch{const r=document.createRange();r.selectNodeContents($("share"));const s=getSelection();s.removeAllRanges();s.addRange(r);$("copied").textContent="Selected. Copy it and send it back."}}
+function restart(silent){stopAll();S=fresh();const no=$("no");no.className="btn ghost";no.textContent="No";no.removeAttribute("style");
+  tgtD=0;floorT=0;oysterT=0;hud();if(!silent)goHome()}
+function goHome(){stopAll();if(S.phase==="play"&&!$("controls").hidden){}show("home")}
+
+/* ================= wire up ================= */
+if(HER_NAME)$("forwho").textContent=`A dive for ${HER_NAME}`;
+$("legend").innerHTML=Object.entries(TIERS).map(([k,t])=>`<div><img src="${icon(k)}" alt=""><span style="color:${t.c}">${t.name}</span><span class="mut">${t.pts} pts</span></div>`).join("");
+$("allsum").textContent=`▸ See every answer (${ANSWERS.length})`;
+$("go").onclick=()=>{if(S.dives.some(d=>d&&d.tier==="gem"))restart(true);startDive()};
+$("again").onclick=()=>{const l=S.dives.at(-1);if(l&&l.tier==="gem")openGem();else startDive()};
+$("f").addEventListener("submit",submit);
+$("fixyes").onclick=()=>{const f=pendingFix;if(!f||S.phase!=="play")return;closeFix();$("guess").value=f.name;land(f)};
+$("fixno").onclick=()=>{closeFix();$("guess").focus();$("guess").select();runAir(airLeft)};
+$("no").addEventListener("pointerenter",e=>{if(e.pointerType==="mouse")flee(e)});
+$("no").addEventListener("pointerdown",flee);
+$("no").addEventListener("click",()=>{if(S.noTries>=5)yes()});
+$("yes").onclick=yes;$("copy").onclick=copy;$("restart").onclick=()=>{restart(true);startDive()};
+$("allq").addEventListener("input",renderAll);
+$("homeBtn").onclick=()=>{stopAll();show("home")};
+$("snd").onclick=()=>{sound=!sound;$("snd").textContent=sound?"♫ Sound on":"♫ Sound off";$("snd").setAttribute("aria-pressed",String(sound));if(sound)SFX.boop()};
+$("howBtn").onclick=()=>$("how").showModal();$("howok").onclick=()=>$("how").close();
+requestAnimationFrame(frame);
+
+function start(saved){
+  if(!saved||!Array.isArray(saved.dives))return;
+  S={...fresh(),...saved,phase:saved.phase};hud();tgtD=visD=total()*10;
+  const last=S.dives.at(-1),gem=last&&last.tier==="gem";
+  if(gem){floorT=floorR=1}
+  if(S.phase==="play")S.phase=S.dives.length?"reward":"home";
+  if(S.phase==="ask"||S.phase==="end"){oysterT=oyster=1}
+  if(S.phase==="reward"){reward(last||null);return}
+  if(S.phase==="end")finish();
+  show(S.phase)}
+window.claude?.hot?.snapshot?.(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
