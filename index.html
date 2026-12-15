@@ -30,6 +30,8 @@ padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 
 .stage{flex:1;display:flex;flex-direction:column;width:min(760px,100%);margin:0 auto;min-height:0}
 .view{display:none;flex:1;flex-direction:column;align-items:center}
 .view.on{display:flex}
+#ui.hush .view.on{opacity:0;pointer-events:none}
+#ui .view.on{transition:opacity .5s}
 p{margin:0}
 .mut{color:var(--muted)}
 .eye{font:13px/1.3 "Press Start 2P",monospace;color:var(--pink);letter-spacing:1px}
@@ -210,7 +212,7 @@ dialog p{margin:0 0 12px;color:#c9d6e8}
 <dialog id="how" aria-label="How to play">
   <h2>How to dive</h2>
   <p>One prompt: <b>Will you be my…?</b> You get 3 seconds to read it, then 25 seconds to answer. The first accepted answer locks the dive.</p>
-  <p>Obvious answers barely count. Rare ones sink you deeper: every point takes you 10 meters down. Typos get a quick “did you mean” with the clock paused. Unrelated answers get no echo, so keep trying until the air runs out.</p>
+  <p>Obvious answers barely count. Rare ones sink you deeper: every point takes you 70 meters down, and you resurface after every dive that misses the gem. Typos get a quick “did you mean” with the clock paused. Unrelated answers get no echo, so keep trying until the air runs out.</p>
   <p>Dive as many times as you like. Somewhere at the bottom is a single gem answer, and hints surface if you get stuck.</p>
   <div class="legend" id="legend"></div>
   <button class="btn" id="howok">Got it</button>
@@ -427,6 +429,9 @@ function generic(raw){
 let S, timer=null, pendingFix=null, airEnd=0, airLeft=0;
 const fresh=()=>({phase:"home",dives:[],noTries:0});
 S=fresh();
+const MPP=70; /* meters per point: 7x the usual 10 m, since there is one prompt instead of seven */
+const depthOf=d=>d?TIERS[d.tier].pts*MPP:0;
+const deepest=()=>Math.max(0,...S.dives.map(depthOf));
 const total=()=>S.dives.reduce((s,d)=>s+(d?TIERS[d.tier].pts:0),0);
 const misses=()=>S.dives.filter(d=>!d||d.tier!=="gem").length;
 const hint=()=>{let h="";for(const [n,t] of HINTS)if(misses()>=n)h=t;return h};
@@ -537,13 +542,15 @@ const SFX={
   land:t=>{const b={plankton:262,tooclever:247,schooler:330,rare:392,deepcut:440}[t]||262;
     [1,1.26,1.5].forEach((m,i)=>tone(b*m,.28,i*.09,"triangle",.06));
     if(t==="deepcut")tone(b*2,.5,.3,"triangle",.05);if(t==="tooclever")tone(220,.4,.32,"square",.03,110)},
+  drone:()=>{tone(55,2.4,0,"sine",.09,48);tone(82,2.2,.15,"triangle",.035,70);tone(165,.9,1.2,"sine",.02,220)},
+  rise:()=>tone(90,1.4,0,"sine",.035,520),
   gem:()=>[523,659,784,1047,1319].forEach((f,i)=>tone(f,.35,i*.11,"square",.04)),
   yes:()=>[523,659,784,659,784,1047].forEach((f,i)=>tone(f,.3,i*.13,"triangle",.07))};
 function shake(el){el.classList.remove("shake");void el.offsetWidth;el.classList.add("shake")}
 
 
 const calm=matchMedia("(prefers-reduced-motion: reduce)").matches;
-let prevD=0,vel=0,W=200,H=300,surfY=0,visD=0,tgtD=0,last=0,stime=0,floorR=0,floorT=0,oyster=0,oysterT=0,shx=0,shy=0,lastM=-1,lastZ="",parts=[];
+let twFrom=0,twTo=0,twT=0,twDur=1,dimT=0,dimR=0,dimC="#000",rayT=0,rayR=0,revealTimer=null,prevD=0,vel=0,W=200,H=300,surfY=0,visD=0,tgtD=0,last=0,stime=0,floorR=0,floorT=0,oyster=0,oysterT=0,shx=0,shy=0,lastM=-1,lastZ="",parts=[];
 const BUB=Array.from({length:60},()=>({x:Math.random(),y:Math.random(),s:Math.random()*.016+.005,r:Math.random()<.7?1:2}));
 const FISH=Array.from({length:22},()=>({x:Math.random(),y:Math.random()*1500,s:Math.random()*.014+.008,z:Math.floor(Math.random()*2)+1,d:Math.random()<.5?-1:1}));
 const CRE=[];for(let m=60,i=0;m<12000;m+=240,i++)CRE.push({m,i,t:m<220?"plank":m<700?(i%2?"puffer":"school"):m<1400?(i%2?"jelly":"squid"):["angler","jelly","squid","angler"][i%4],seed:i*1.73,sp:.22+(i*37%10)/45});
@@ -557,15 +564,17 @@ function confetti(){const cols=["#ffd447","#ff6f9a","#4de3ff","#b98cff","#ffffff
   for(let i=0;i<150;i++)parts.push({x:Math.random()*W,y:-Math.random()*H*.6,vx:(Math.random()-.5)*.3,vy:Math.random()*.5+.3,c:cols[i%5],life:400,gr:.004,sq:1})}
 
 function frame(now){
-  const dt=Math.min(40,now-(last||now));last=now;if(!calm)stime+=dt;const t=stime/1000;
+  const dt=Math.max(0,Math.min(40,now-(last||now)));last=now;if(!calm)stime+=dt;const t=stime/1000;
   const ease=k=>calm?1:Math.min(1,dt*k);
-  visD+=(tgtD-visD)*ease(.0022);if(Math.abs(tgtD-visD)<.5)visD=tgtD;
+  if(tgtD!==twTo){twFrom=visD;twTo=tgtD;twT=0;const dist=Math.abs(tgtD-visD);twDur=tgtD>visD?1200+dist*.5:1100+dist*.18}
+  twT+=calm?twDur:dt;{const pr=Math.min(1,twT/twDur);visD=twFrom+(twTo-twFrom)*(1-Math.cos(Math.PI*pr))/2}
+  dimR+=(dimT-dimR)*ease(dimT>dimR?.0025:.0018);rayR+=(rayT-rayR)*ease(.002);
   const dv=(visD-prevD)*PXM;prevD=visD;vel+=(dv-vel)*.3; /* screen px the world moved this frame */
   const ph=S.phase;
   const sT=ph==="home"?H*.56:ph==="end"?H*.2-Math.min(visD,1e4)*PXM:H*.24-Math.min(visD,1e4)*PXM;
   surfY+=(sT-surfY)*ease(.003);
   floorR+=(floorT-floorR)*ease(.0022);oyster+=(oysterT-oyster)*ease(.003);
-  const deep=Math.min(1,visD/2600);
+  const deep=Math.min(1,visD/4500);
   const og=g.createLinearGradient(0,0,0,H);og.addColorStop(0,mix([58,166,205],[8,22,40],deep));og.addColorStop(1,mix([18,78,120],[2,6,14],deep));
   g.fillStyle=og;g.fillRect(0,0,W,H);
   if(surfY>-2){
@@ -586,7 +595,7 @@ function frame(now){
     ell(xx,yy,3*f.z,f.z,"#020812");R(xx-f.d*(3*f.z+2),yy-f.z,2,2*f.z+1,"#020812")}
   g.globalAlpha=1;
   /* shrimp position: centered on home, left of center while diving */
-  const tx=ph==="home"?W*.5:W*.22,ty=(ph==="home"?surfY+16:Math.max(surfY+20,H*.6))+Math.min(H*.14,vel*5);
+  const tx=ph==="home"?W*.5:W*.22,ty=(ph==="home"?surfY+16:Math.max(surfY+20,H*.6))+Math.max(-H*.1,Math.min(H*.14,vel*5));
   shx+=(tx-shx)*ease(.004);shy+=(ty-shy)*ease(.004);
   for(const c of CRE){const y=shy+(c.m-visD)*PXM;if(y<-30||y>H+30||y<surfY+14)continue;
     const v=Math.sin(t*c.sp+c.seed),x=W*.55+v*W*.32,d=Math.cos(t*c.sp+c.seed)>0?1:-1;
@@ -607,6 +616,16 @@ function frame(now){
   for(const p of parts){p.x+=p.vx;p.y+=p.vy;p.vy+=p.gr;p.life--;if(!p.gr){p.vx*=.96;p.vy*=.96}
     g.globalAlpha=p.sq?1:Math.min(1,p.life/30);R(p.x,p.y,p.sq?2:1,p.sq?(Math.sin(t*8+p.x)>0?2:1):1,p.c)}
   g.globalAlpha=1;
+  if(dimR>.01){const cx=shx,cy=shy,rr=Math.max(W,H);
+    const dg=g.createRadialGradient(cx,cy,6,cx,cy,rr*.55);dg.addColorStop(0,"rgba(0,2,8,0)");dg.addColorStop(.18,`rgba(0,2,8,${dimR*.55})`);dg.addColorStop(1,`rgba(0,2,8,${dimR*.94})`);
+    g.fillStyle=dg;g.fillRect(0,0,W,H);
+    const pulse=calm?1:.75+Math.sin(t*3)*.25;g.globalAlpha=dimR*.5*pulse;
+    const hg=g.createRadialGradient(cx,cy,2,cx,cy,34);hg.addColorStop(0,dimC);hg.addColorStop(1,"rgba(0,0,0,0)");g.fillStyle=hg;g.fillRect(cx-34,cy-34,68,68);g.globalAlpha=1;
+    if(!calm&&Math.random()<dimR*.25){const a=Math.random()*6.283,r=10+Math.random()*30;parts.push({x:cx+Math.cos(a)*r,y:cy+Math.sin(a)*r,vx:-Math.cos(a)*.15,vy:-Math.sin(a)*.15-.05,c:dimC,life:60,gr:0})}}
+  if(rayR>.01){const cx=shx,cy=shy;g.fillStyle="#ffe58a";
+    for(let i=0;i<12;i++){const a=i/12*6.283+t*.25,b=a+.09;g.globalAlpha=rayR*(i%2?.12:.2);
+      g.beginPath();g.moveTo(cx,cy);g.lineTo(cx+Math.cos(a)*W*1.2,cy+Math.sin(a)*W*1.2);g.lineTo(cx+Math.cos(b)*W*1.2,cy+Math.sin(b)*W*1.2);g.closePath();g.fill()}
+    g.globalAlpha=1}
   const vg=g.createLinearGradient(0,H*.73,0,H);vg.addColorStop(0,"rgba(3,11,23,0)");vg.addColorStop(1,"rgba(3,11,23,.85)");g.fillStyle=vg;g.fillRect(0,Math.floor(H*.73),W,H);
   if(ph!=="home"){const rx=W-5;g.fillStyle="rgba(172,217,232,.3)";g.fillRect(rx,Math.max(0,Math.round(surfY)),1,H);
     const first=Math.max(0,Math.floor(visD/100)-4);for(let i=0;i<16;i++){const d=(first+i)*100,y=Math.round(shy+(d-visD)*PXM);if(y<surfY||y>H)continue;
@@ -615,10 +634,11 @@ function frame(now){
   requestAnimationFrame(frame)}
 
 /* ================= main dive ================= */
-function stopAll(){clearInterval(timer);timer=null;}
+function stopAll(){clearInterval(timer);timer=null;clearTimeout(revealTimer);revealTimer=null;ui.classList.remove("hush")}
 function startDive(){
   stopAll();if(S.dives.some(d=>d&&d.tier==="gem")){restart(true)}
-  floorT=0;oysterT=0;splash();
+  floorT=0;oysterT=0;dimT=0;rayT=0;tgtD=0; /* resurface before every dive */
+  if(visD>5)SFX.rise();else splash();
   const n=S.dives.length+1;hud(n);$("pnum").textContent=`Dive ${n}`;
   $("ghint").textContent=hint();$("cd").hidden=false;$("controls").hidden=true;$("count").textContent="3";
   show("play");const end=Date.now()+PREVIEW_MS;let lastC=3;SFX.tick();
@@ -645,7 +665,7 @@ function lookup(raw){
 function timeUp(){
   const raw=$("guess").value.trim(),hit=raw?lookup(raw):null;
   if(hit&&hit.tier){land(hit);return}
-  S.dives.push(null);hud();SFX.miss();reward(null)}
+  S.dives.push(null);hud();SFX.miss();tgtD=0;reward(null)}
 function submit(e){
   e.preventDefault();if(S.phase!=="play"||$("controls").hidden)return;
   const raw=$("guess").value.trim();if(!raw)return;
@@ -661,20 +681,26 @@ function land(hit){
   const typed=norm($("guess").value)||hit.name;
   const d={tier:hit.tier,name:hit.tier==="gem"?"girlfriend":typed,quip:hit.quip};
   S.dives.push(d);hud();$("guess").blur();
-  tgtD=total()*10;splash();SFX.sink();burst(TIERS[d.tier].c);
-  if(d.tier==="gem"){floorT=1;SFX.gem()}else SFX.land(d.tier);
-  reward(d)}
+  tgtD=depthOf(d);splash();SFX.sink();
+  const big=d.tier==="deepcut"||d.tier==="gem";
+  if(!big){burst(TIERS[d.tier].c);SFX.land(d.tier);reward(d);return}
+  /* the reveal: the lights go out around the shrimp, something glows, then the card */
+  dimT=1;dimC=TIERS[d.tier].c;$("controls").hidden=true;ui.classList.add("hush");SFX.drone();
+  if(d.tier==="gem")floorT=1;
+  revealTimer=setTimeout(()=>{revealTimer=null;ui.classList.remove("hush");burst(TIERS[d.tier].c,48);
+    if(d.tier==="gem"){rayT=1;dimT=.55;SFX.gem()}else{dimT=.6;SFX.land(d.tier)}
+    reward(d)},calm?50:(d.tier==="gem"?3200:2200))}
 function reward(d){
   const t=d?TIERS[d.tier]:null,c=t?t.c:"#8ea5c2";
   $("rw").style.setProperty("--tier",c);
   $("rw").innerHTML=`<img class="ico" src="${icon(d?d.tier:"miss")}" alt=""><p class="tname">${t?t.name:"Drifting"}</p>`+
-    `<p class="locked">${d?`“${esc(d.name)}”`:"Out of air"}</p><p class="gain">${d?`+${t.pts} pts · sink ${(t.pts*10).toLocaleString()} m`:"No descent this dive"}</p>`+
+    `<p class="locked">${d?`“${esc(d.name)}”`:"Out of air"}</p><p class="gain">${d?`+${t.pts} pts · sink ${depthOf(d).toLocaleString()} m`:"No descent this dive"}</p>`+
     `<p class="mut">${d?esc(d.quip):"The clock ran out. The trench is patient."}</p>`;
   const gem=d&&d.tier==="gem";
   $("again").textContent=gem?"✦ Open the oyster ✦":"Dive again ▼";$("again").className=gem?"btn big gold":"btn big";
   $("rhint").textContent=gem?"Something is glowing on the trench floor.":hint();
   show("reward");$("again").focus()}
-function openGem(){oysterT=1;confetti();splash();SFX.yes();$("again").disabled=true;
+function openGem(){oysterT=1;dimT=0;rayT=1;confetti();splash();SFX.yes();$("again").disabled=true;
   setTimeout(()=>{$("again").disabled=false;show("ask")},calm?50:1500)}
 function flee(e){
   if(S.noTries>=5)return;e.preventDefault();S.noTries++;SFX.boop();
@@ -685,7 +711,7 @@ function flee(e){
 function yes(){finish();show("end");confetti();SFX.yes()}
 function finish(){
   $("endh").textContent=HER_NAME?`${HER_NAME} said yes`:"She said yes";
-  $("bigd").innerHTML=`${(total()*10).toLocaleString()}<span> m</span>`;
+  $("bigd").innerHTML=`${deepest().toLocaleString()}<span> m</span>`;
   const n=S.dives.length;$("endsum").textContent=`${total()} pts · ${n} ${n===1?"dive":"dives"} · found the gem on dive ${n}`;
   if(MESSAGE){$("note").hidden=false;$("note").innerHTML=esc(MESSAGE)+(YOUR_NAME?`<b>— ${esc(YOUR_NAME)}</b>`:"")}
   $("share").textContent=shareText();
@@ -699,12 +725,12 @@ function renderAll(){
     if(!items.length)return "";
     return `<section><h3 style="color:${tt.c}"><img src="${icon(t)}" alt="">${tt.name}<span>${tt.pts} pts · ${items.length}</span></h3><ul>${items.map(([a,i])=>`<li class="${mine.has(i)?"mine":""}"><span>${esc(a.name)}</span><span>${mine.has(i)?"yours":""}</span></li>`).join("")}</ul></section>`}).join("")||`<p class="mut">“${esc($("allq").value)}”: no echo.</p>`}
 const divesRow=()=>S.dives.map(d=>d?TIERS[d.tier].emoji:MISS).join("");
-const shareText=()=>`🦐 Will you be my…? · ${(total()*10).toLocaleString()} m · ${total()} pts  ${divesRow()} · YES 💖`;
+const shareText=()=>`🦐 Will you be my…? · ${deepest().toLocaleString()} m · ${total()} pts  ${divesRow()} · YES 💖`;
 async function copy(){
   try{await navigator.clipboard.writeText(shareText());$("copied").textContent="Copied. Now send it to "+(YOUR_NAME||"me")+"."}
   catch{const r=document.createRange();r.selectNodeContents($("share"));const s=getSelection();s.removeAllRanges();s.addRange(r);$("copied").textContent="Selected. Copy it and send it back."}}
 function restart(silent){stopAll();S=fresh();const no=$("no");no.className="btn ghost";no.textContent="No";no.removeAttribute("style");
-  tgtD=0;floorT=0;oysterT=0;hud();if(!silent)goHome()}
+  tgtD=0;floorT=0;oysterT=0;dimT=0;rayT=0;hud();if(!silent)goHome()}
 function goHome(){stopAll();if(S.phase==="play"&&!$("controls").hidden){}show("home")}
 
 /* ================= wire up ================= */
@@ -728,9 +754,9 @@ requestAnimationFrame(frame);
 
 function start(saved){
   if(!saved||!Array.isArray(saved.dives))return;
-  S={...fresh(),...saved,phase:saved.phase};hud();tgtD=visD=total()*10;
+  S={...fresh(),...saved,phase:saved.phase};hud();const lastD=S.dives.at(-1);tgtD=visD=twFrom=twTo=["reward","ask","end"].includes(S.phase)?depthOf(lastD):0;
   const last=S.dives.at(-1),gem=last&&last.tier==="gem";
-  if(gem){floorT=floorR=1}
+  if(gem){floorT=floorR=1;rayT=rayR=1}else if(lastD&&lastD.tier==="deepcut"&&S.phase==="reward"){dimT=dimR=.6;dimC=TIERS.deepcut.c}
   if(S.phase==="play")S.phase=S.dives.length?"reward":"home";
   if(S.phase==="ask"||S.phase==="end"){oysterT=oyster=1}
   if(S.phase==="reward"){reward(last||null);return}
